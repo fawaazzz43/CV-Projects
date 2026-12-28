@@ -69,15 +69,18 @@ def maximizeAB(state: node, A, B, k, hight,tree) -> list:
 
 
 def decision(state: node, k, hight):
-    global num_of_node_expanded
-    num_of_node_expanded = 0
-    visited=dict()
-    tree = dict()
-    for i in range(k+1):
-        tree[i] = []
-    maxchild = maximizeAB(state, float('-inf'), float('inf'), k, 0,tree)
-    return maxchild[0],tree, num_of_node_expanded
 
+    global num_of_node_expanded, visited
+    num_of_node_expanded = 0
+    visited = {}
+    tree = {}
+    
+    for i in range(k + 1):
+        tree[i] = []
+
+    maxchild = maximizeAB(state,float('-inf'),float('inf'),k,0,tree)
+    
+    return maxchild[0], tree, num_of_node_expanded
 
 def maximize(node, depth, tree,hight):
     tree[hight].append(node)
