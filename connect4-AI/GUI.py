@@ -215,6 +215,18 @@ class Window3(tk.Tk):
             return
 
         col = self.ai_move()
+
+        if col is None or not self.is_valid_move(col):
+            valid_moves = [
+                c for c in range(COLS)
+                if self.is_valid_move(c)
+            ]
+            if not valid_moves:
+                self.game_over = True
+                self.end_game("Draw", 0, 0)
+                return
+            col = valid_moves[0]
+
         self.make_move(col, AI)
         self.draw_board()
 
@@ -226,6 +238,8 @@ class Window3(tk.Tk):
         self.status.set("Your Turn")
 
     def is_valid_move(self, col):
+        if not isinstance(col, (int, np.integer)) or col < 0 or col >= COLS:
+            return False
         return self.board[0][col] == EMPTY
 
     def make_move(self, col, player):
@@ -290,7 +304,10 @@ class Window3(tk.Tk):
         return 0
 
     def check_completed_board(self, board):
-        return not np.any(board == 0)
+        human_wins = number_of_connected_4_human(board) > 0
+        ai_wins = number_of_connected_4_computer(board) > 0
+        board_full = not np.any(board == EMPTY)
+        return human_wins or ai_wins or board_full
 
     def get_winner(self):
         h, a = self.score_for_players()
