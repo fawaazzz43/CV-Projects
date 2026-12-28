@@ -9,7 +9,13 @@ public class Certificate {
     private String issueDate;
 
     public Certificate(String studentID, String courseID, String courseTitle, String issueDate) {
-        this.certificateID = UUID.randomUUID().toString();
+        this(UUID.randomUUID().toString(), studentID, courseID, courseTitle, issueDate);
+    }
+
+    public Certificate(String certificateID, String studentID, String courseID,
+                       String courseTitle, String issueDate) {
+        this.certificateID = certificateID == null || certificateID.isEmpty()
+                ? UUID.randomUUID().toString() : certificateID;
         this.studentID = studentID;
         this.courseID = courseID;
         this.courseTitle = courseTitle;

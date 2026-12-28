@@ -34,6 +34,14 @@ public class InstructorDashboardFrame extends javax.swing.JFrame {
         this.instructor=instructor; 
         courses.load();
         user.load();
+        for (Student enrolledStudent : user.getStudents()) {
+            try {
+                enrolledStudent.refreshEnrolledCoursesFromCatalog();
+            } catch (IOException ex) {
+                System.err.println("Could not refresh enrolments for " + enrolledStudent.getEmail()
+                        + ": " + ex.getMessage());
+            }
+        }
         Home.setVisible(true);
         Createcourse.setVisible(false);
         Editcourse.setVisible(false);
@@ -1990,66 +1998,74 @@ public class InstructorDashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_jTextField3ActionPerformed
 
     private void jButton8ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton8ActionPerformed
-        int courseid=1000+courses.getCourses().size();
-        String title=null;
-        String description=null;
-        if(jTextField5.getText()!=null)
-             title=jTextField5.getText();
-        else {
-        JOptionPane.showMessageDialog(this,
-                                "❌Please enter a value before proceeding.",
-                                "Empty",
-                                JOptionPane.ERROR_MESSAGE);
+        String title = jTextField5.getText().trim();
+        String description = jTextField7.getText().trim();
+
+        if (title.isEmpty() || description.isEmpty()) {
+            JOptionPane.showMessageDialog(this,
+                    "Please enter both a course title and description.",
+                    "Missing information",
+                    JOptionPane.ERROR_MESSAGE);
+            return;
         }
-        
-        if(jTextField7.getText()!=null)
-             description=jTextField7.getText();
-        else{
-        JOptionPane.showMessageDialog(this,
-                                "❌Please enter a value before proceeding.",
-                                "Empty",
-                                JOptionPane.ERROR_MESSAGE);
-        }
-        
-        if(title != null && description != null)
-        {
-            try {
-                instructor.Createcourse( courseid, title, description );
-            } catch (IOException ex) {
-                System.getLogger(InstructorDashboardFrame.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+
+        try {
+            // Reload first so the ID is based on the latest saved courses.
+            courses.load();
+            int courseid = 1000;
+            if (!courses.getCourses().isEmpty()) {
+                int highestCourseId = Integer.MIN_VALUE;
+                for (Course existingCourse : courses.getCourses()) {
+                    if (existingCourse.getCourseId() > highestCourseId) {
+                        highestCourseId = existingCourse.getCourseId();
+                    }
+                }
+                courseid = highestCourseId + 1;
             }
+
+            instructor.Createcourse(courseid, title, description);
+            courses.load();
+
             jTextField5.setText("");
             jTextField7.setText("");
             JOptionPane.showMessageDialog(this,
-                                "❌you must create lesson",
-                                "lesson createion",
-                                JOptionPane.INFORMATION_MESSAGE);
-           Home.setVisible(false);
-        Createcourse.setVisible(false);
-        Editcourse.setVisible(false);
-        Deletecourse.setVisible(false);
-        Createlesson.setVisible(true);
-        Editlesson.setVisible(false);
-        Deletelesson.setVisible(false);
-        View.setVisible(false);
-        PerformanceAnalytics.setVisible(false);
-        Updatequiz.setVisible(false);
-        Addquestion.setVisible(false);
-        Addquiz.setVisible(false);
-        DefaultTableModel model = (DefaultTableModel) jTable6.getModel();
-        model.setRowCount(0); // clear existing rows
+                    "Course created. You can now add lessons.",
+                    "Course created",
+                    JOptionPane.INFORMATION_MESSAGE);
 
-        int counter = 1;
-        for (Course  course : courses.getCourses()) {
-            Object[] row = {
+            Home.setVisible(false);
+            Createcourse.setVisible(false);
+            Editcourse.setVisible(false);
+            Deletecourse.setVisible(false);
+            Createlesson.setVisible(true);
+            Editlesson.setVisible(false);
+            Deletelesson.setVisible(false);
+            View.setVisible(false);
+            PerformanceAnalytics.setVisible(false);
+            Updatequiz.setVisible(false);
+            Addquestion.setVisible(false);
+            Addquiz.setVisible(false);
+
+            DefaultTableModel model = (DefaultTableModel) jTable6.getModel();
+            model.setRowCount(0);
+            int counter = 1;
+            for (Course course : courses.getCourses()) {
+                Object[] row = {
                     counter++,
-                course.getCourseId(),
+                    course.getCourseId(),
                     course.getTitle(),
                     course.getDescription(),
                     course.getInstructorId()
-            };
-            model.addRow(row);
-        }   
+                };
+                model.addRow(row);
+            }
+        } catch (IOException ex) {
+            System.getLogger(InstructorDashboardFrame.class.getName())
+                    .log(System.Logger.Level.ERROR, "Could not create course", ex);
+            JOptionPane.showMessageDialog(this,
+                    "The course could not be created: " + ex.getMessage(),
+                    "Course creation failed",
+                    JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_jButton8ActionPerformed
 
@@ -2229,7 +2245,7 @@ public class InstructorDashboardFrame extends javax.swing.JFrame {
            int lessonid=0;
         String title=null;
         String content=null;
-        if(jTextField21.getText()!=null)
+        if(!jTextField21.getText().trim().isEmpty())
              title=jTextField21.getText();
         else {
         JOptionPane.showMessageDialog(this,
@@ -2238,7 +2254,7 @@ public class InstructorDashboardFrame extends javax.swing.JFrame {
                                 JOptionPane.ERROR_MESSAGE);
         }
         
-        if(jTextField23.getText()!=null)
+        if(!jTextField23.getText().trim().isEmpty())
              content=jTextField23.getText();
         else{
         JOptionPane.showMessageDialog(this,
@@ -2246,14 +2262,21 @@ public class InstructorDashboardFrame extends javax.swing.JFrame {
                                 "Empty",
                                 JOptionPane.ERROR_MESSAGE);
         }
-        if(title != null && content != null)
-        {
-            for(Course c : courses.getCourses())
-                if(c.getCourseId()==Integer.parseInt(jTable6.getValueAt(jTable6.getSelectedRow(),1).toString()))
+        if (title != null && !title.trim().isEmpty() && content != null && !content.trim().isEmpty()
+                && jTable6.getSelectedRow() >= 0) {
+            int courseId = Integer.parseInt(jTable6.getValueAt(jTable6.getSelectedRow(), 1).toString());
+            for (Course c : courses.getCourses()) {
+                if (c.getCourseId() == courseId) {
+                    int nextLessonId = c.getLessons().stream()
+                            .mapToInt(Lesson::getLessonId).max().orElse(courseId + 999) + 1;
                     try {
-                        instructor.Createlesson(c,c.getCourseId()+1000,title, content,this.quiz);
-            } catch (IOException ex) {
-                System.getLogger(InstructorDashboardFrame.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+                        instructor.Createlesson(c, nextLessonId, title.trim(), content.trim(), this.quiz);
+                        JOptionPane.showMessageDialog(this, "Lesson created successfully.");
+                    } catch (IOException ex) {
+                        JOptionPane.showMessageDialog(this, ex.getMessage(), "Could not create lesson", JOptionPane.ERROR_MESSAGE);
+                    }
+                    break;
+                }
             }
         }
     }//GEN-LAST:event_jButton15ActionPerformed
@@ -2495,7 +2518,7 @@ public class InstructorDashboardFrame extends javax.swing.JFrame {
                     lesson.getLessonId(),
                     lesson.getTitle(),
                     lesson.getContent(),
-                    lesson.getQuiz().getTitle()
+                    lesson.getQuiz() == null ? "No quiz" : lesson.getQuiz().getTitle()
             };
             model.addRow(row);}
         }
@@ -2518,117 +2541,155 @@ public class InstructorDashboardFrame extends javax.swing.JFrame {
 
     private void jButton29ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton29ActionPerformed
         this.dispose();
-         Map<String, Double> quizAverages = new HashMap<>();
-    int sum=0;
-          int n=0;
-          for(Course course : this.instructor.getCreatedCourses())
-            for(Lesson lesson : course.getLessons()){
-                  for(Student student : course.getStudentsIncourse())
-                      for(Course c : student.getEnrolledCourses())
-                          if(course.getCourseId()==c.getCourseId()){
-                              for(Lesson l : course.getLessons())
-                                  if(l.getLessonId()==lesson.getLessonId()){
-                  sum+=lesson.getQuiz().getScore();
-                  n+=1;
-                                  break;} 
-                              break;}
-               quizAverages.put(String.valueOf(lesson.getLessonId())+"in"+course.getTitle(), (double)sum/(double)n);
-               n=sum=0;}
-          
+        Map<String, Double> quizAverages = new HashMap<>();
+
+        for (Course course : instructor.getCreatedCourses()) {
+            for (Lesson lesson : course.getLessons()) {
+                if (lesson.getQuiz() == null) continue;
+                double totalScore = 0.0;
+                int attempts = 0;
+
+                for (Student student : user.getStudents()) {
+                    for (Course enrolled : student.getEnrolledCourses()) {
+                        if (enrolled.getCourseId() != course.getCourseId()) continue;
+                        for (Lesson enrolledLesson : enrolled.getLessons()) {
+                            if (enrolledLesson.getLessonId() == lesson.getLessonId()
+                                    && enrolledLesson.getQuiz() != null) {
+                                totalScore += enrolledLesson.getQuiz().getScore();
+                                attempts++;
+                                break;
+                            }
+                        }
+                        break;
+                    }
+                }
+                if (attempts > 0) {
+                    quizAverages.put(lesson.getLessonId() + " in " + course.getTitle(), totalScore / attempts);
+                }
+            }
+        }
+
         try {
-            new ChartFrame("Quiz Averages per Lesson", "Lesson ID in course", "Average Score", quizAverages,this.instructor).setVisible(true);
+            new ChartFrame("Quiz Averages per Lesson", "Lesson ID in course", "Average Score",
+                    quizAverages, this.instructor).setVisible(true);
         } catch (IOException ex) {
-            System.getLogger(InstructorDashboardFrame.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Chart Error", JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_jButton29ActionPerformed
 
     private void jButton31ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton31ActionPerformed
         this.dispose();
-         Map<String, Double> averages = new HashMap<>();
-          int sum=0;
-          int n=0;
-          for(Student student : user.getStudents()){
-              for(Course course : student.getEnrolledCourses())
-                  for(Lesson lesson : course.getLessons())
-                  {sum+=lesson.getQuiz().getScore();
-                  n+=1;}
-               averages.put(student.getUsername(), (double)sum/(double)n);
-               n=sum=0;
-          }
+        Map<String, Double> averages = new HashMap<>();
+        for (Student student : user.getStudents()) {
+            double totalScore = 0.0;
+            int quizCount = 0;
+            for (Course course : student.getEnrolledCourses()) {
+                boolean ownedCourse = instructor.getCreatedCourses().stream()
+                        .anyMatch(owned -> owned.getCourseId() == course.getCourseId());
+                if (!ownedCourse) continue;
+                for (Lesson lesson : course.getLessons()) {
+                    if (lesson.getQuiz() != null) {
+                        totalScore += lesson.getQuiz().getScore();
+                        quizCount++;
+                    }
+                }
+            }
+            if (quizCount > 0) averages.put(student.getUsername(), totalScore / quizCount);
+        }
 
         try {
-            new ChartFrame("Student Performance", "Student", "Average Score", averages,this.instructor).setVisible(true);
+            new ChartFrame("Student Performance", "Student", "Average Score", averages,
+                    this.instructor).setVisible(true);
         } catch (IOException ex) {
-            System.getLogger(InstructorDashboardFrame.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Chart Error", JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_jButton31ActionPerformed
 
     private void jButton32ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton32ActionPerformed
         Map<String, Double> completionPercentages = new HashMap<>();
-          int sum=0;
-          int n=0;
-          for(Course course : this.instructor.getCreatedCourses())
-            for(Lesson lesson : course.getLessons()){
-                  for(Student student : course.getStudentsIncourse())
-                      for(Course c : student.getEnrolledCourses())
-                          if(course.getCourseId()==c.getCourseId()){
-                              for(Lesson l : course.getLessons())
-                                  if(l.getLessonId()==lesson.getLessonId()){
-                                      if(lesson.getQuiz().getScore()>= (float)lesson.getQuiz().getnumberOfQuestions()/2.0)
-                                           sum+=1;
-                                            n+=1;
-                                  break;} 
-                              break;}
-              completionPercentages.put(String.valueOf(lesson.getLessonId())+"in"+course.getTitle(), (double)sum/(double)n);
-               n=sum=0;}
-        
+        for (Course course : instructor.getCreatedCourses()) {
+            for (Lesson lesson : course.getLessons()) {
+                if (lesson.getQuiz() == null) continue;
+                int passed = 0;
+                int attempts = 0;
+                for (Student student : user.getStudents()) {
+                    for (Course enrolled : student.getEnrolledCourses()) {
+                        if (enrolled.getCourseId() != course.getCourseId()) continue;
+                        for (Lesson enrolledLesson : enrolled.getLessons()) {
+                            if (enrolledLesson.getLessonId() == lesson.getLessonId()
+                                    && enrolledLesson.getQuiz() != null) {
+                                if (enrolledLesson.getQuiz().isPassed(enrolledLesson.getQuiz().getScore())) passed++;
+                                attempts++;
+                                break;
+                            }
+                        }
+                        break;
+                    }
+                }
+                if (attempts > 0) {
+                    completionPercentages.put(lesson.getLessonId() + " in " + course.getTitle(),
+                            passed * 100.0 / attempts);
+                }
+            }
+        }
+
         try {
-            new ChartFrame("Completion Percentages", "Lesson ID in course", "Completion %", completionPercentages,this.instructor).setVisible(true);
+            new ChartFrame("Completion Percentages", "Lesson ID in course", "Completion %",
+                    completionPercentages, this.instructor).setVisible(true);
         } catch (IOException ex) {
-            System.getLogger(InstructorDashboardFrame.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Chart Error", JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_jButton32ActionPerformed
 
     private void jButton33ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton33ActionPerformed
         this.dispose();
         Map<String, Double> completionPercentages = new HashMap<>();
-          double sum=0;
-          int n=0;
-          for(Course course : this.instructor.getCreatedCourses()){
-                  for(Student student : course.getStudentsIncourse())
-                      for(Course c : student.getEnrolledCourses())
-                         if(course.getCourseId()==c.getCourseId()){
-                                           sum+=c.getProgress();
-                                            n+=1;
-                              break;}
-              completionPercentages.put(course.getTitle(), sum/(double)n);
-               n=0;
-            sum=0.0;}
+        for (Course course : instructor.getCreatedCourses()) {
+            double totalProgress = 0.0;
+            int enrolledCount = 0;
+            for (Student student : user.getStudents()) {
+                for (Course enrolled : student.getEnrolledCourses()) {
+                    if (enrolled.getCourseId() == course.getCourseId()) {
+                        totalProgress += enrolled.getProgress();
+                        enrolledCount++;
+                        break;
+                    }
+                }
+            }
+            if (enrolledCount > 0) {
+                completionPercentages.put(course.getTitle(), totalProgress / enrolledCount);
+            }
+        }
         try {
-            new ChartFrame("Completion Percentages", "Course", "Completion %", completionPercentages,this.instructor).setVisible(true);
+            new ChartFrame("Completion Percentages", "Course", "Completion %",
+                    completionPercentages, this.instructor).setVisible(true);
         } catch (IOException ex) {
-            System.getLogger(InstructorDashboardFrame.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Chart Error", JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_jButton33ActionPerformed
 
     private void jButton34ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton34ActionPerformed
         this.dispose();
-       Map<String, Double> completionPercentages = new HashMap<>();
-          double sum=0;
-          int n=0;
-          for(Student student : user.getStudents()){
-              for(Course course : student.getEnrolledCourses())
-                  {sum+=course.getProgress();
-                  n+=1;}
-               completionPercentages.put(student.getUsername(),sum/(double)n);
-               n=0;
-               sum=0.0;
-          }
-        
+        Map<String, Double> completionPercentages = new HashMap<>();
+        for (Student student : user.getStudents()) {
+            double totalProgress = 0.0;
+            int courseCount = 0;
+            for (Course course : student.getEnrolledCourses()) {
+                boolean ownedCourse = instructor.getCreatedCourses().stream()
+                        .anyMatch(owned -> owned.getCourseId() == course.getCourseId());
+                if (ownedCourse) {
+                    totalProgress += course.getProgress();
+                    courseCount++;
+                }
+            }
+            if (courseCount > 0) completionPercentages.put(student.getUsername(), totalProgress / courseCount);
+        }
+
         try {
-            new ChartFrame("Completion Percentages", "Student", "Completion %", completionPercentages,this.instructor).setVisible(true);
+            new ChartFrame("Completion Percentages", "Student", "Completion %",
+                    completionPercentages, this.instructor).setVisible(true);
         } catch (IOException ex) {
-            System.getLogger(InstructorDashboardFrame.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Chart Error", JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_jButton34ActionPerformed
 
@@ -2709,9 +2770,14 @@ public class InstructorDashboardFrame extends javax.swing.JFrame {
         String Options[]=new String[4];
         String title=null;
         
+        if (quiz == null) {
+            JOptionPane.showMessageDialog(this, "Create a quiz before adding questions.",
+                    "Quiz required", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
         int size=quiz.getNumberOfQuestions()+1;
         int questionid=1000+quiz.getNumberOfQuestions();
-        if(jTextField33.getText()!=null)
+        if(!jTextField33.getText().trim().isEmpty())
              text=jTextField33.getText();
         else {
         JOptionPane.showMessageDialog(this,
@@ -2720,7 +2786,7 @@ public class InstructorDashboardFrame extends javax.swing.JFrame {
                                 JOptionPane.ERROR_MESSAGE);
         }
         
-        if(jTextField32.getText()!=null)
+        if(!jTextField32.getText().trim().isEmpty())
              correct=jTextField32.getText();
         else{
         JOptionPane.showMessageDialog(this,
@@ -2729,7 +2795,7 @@ public class InstructorDashboardFrame extends javax.swing.JFrame {
                                 JOptionPane.ERROR_MESSAGE);
         }
         
-        if(jTextField34.getText()!=null)
+        if(!jTextField34.getText().trim().isEmpty())
              Options[0]=jTextField34.getText();
         else{
         JOptionPane.showMessageDialog(this,
@@ -2738,7 +2804,7 @@ public class InstructorDashboardFrame extends javax.swing.JFrame {
                                 JOptionPane.ERROR_MESSAGE);
         }
         
-        if(jTextField35.getText()!=null)
+        if(!jTextField35.getText().trim().isEmpty())
              Options[1]=jTextField35.getText();
         else{
         JOptionPane.showMessageDialog(this,
@@ -2747,7 +2813,7 @@ public class InstructorDashboardFrame extends javax.swing.JFrame {
                                 JOptionPane.ERROR_MESSAGE);
         }
         
-        if(jTextField36.getText()!=null)
+        if(!jTextField36.getText().trim().isEmpty())
              Options[2]=jTextField36.getText();
         else{
         JOptionPane.showMessageDialog(this,
@@ -2756,7 +2822,7 @@ public class InstructorDashboardFrame extends javax.swing.JFrame {
                                 JOptionPane.ERROR_MESSAGE);
         }
         
-        if(jTextField37.getText()!=null)
+        if(!jTextField37.getText().trim().isEmpty())
              Options[3]=jTextField37.getText();
         else{
         JOptionPane.showMessageDialog(this,

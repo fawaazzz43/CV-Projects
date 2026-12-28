@@ -52,10 +52,11 @@ public class Lesson {
     }
 
     public ArrayList<String> getResources() {
+        if (resources == null) resources = new ArrayList<>();
         return resources;
     }
 
     public void addResource(String r) {
-        resources.add(r);
+        getResources().add(r);
     }
 }

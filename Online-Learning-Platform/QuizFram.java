@@ -12,6 +12,9 @@ public class QuizFram extends javax.swing.JFrame {
     // Array to store the selected answer text for each question
     private String[] userAnswers;
     private int score = 0;
+    private Student student;
+    private Course course;
+    private Lesson lesson;
 
     // NOTE: For a real application, you should also pass the Student
     // object and the Course object here to update the student's progress and save the score.
@@ -19,10 +22,16 @@ public class QuizFram extends javax.swing.JFrame {
 
     // --- Constructor (Includes the fix) ---
     public QuizFram(Quiz quiz) {
-        // Initialize UI components (usually auto-generated)
+        this(quiz, null, null, null);
+    }
+
+    public QuizFram(Quiz quiz, Student student, Course course, Lesson lesson) {
         initComponents();
 
         this.quiz = quiz;
+        this.student = student;
+        this.course = course;
+        this.lesson = lesson;
 
         // *** THE FIX: Defensive Programming Against Null Quiz ***
         if (quiz == null || quiz.getQuestions() == null || quiz.getQuestions().isEmpty()) {
@@ -135,14 +144,56 @@ public class QuizFram extends javax.swing.JFrame {
 
         JOptionPane.showMessageDialog(this, resultMessage, "Quiz Result", JOptionPane.INFORMATION_MESSAGE);
 
-        // --- SCORE SAVING PLACEHOLDER ---
-        // At this point, you should implement the logic to:
-        // 1. Save the 'score' to the Student's record for this Course/Lesson.
-        // 2. Update the Student's overall course progress.
-        // 3. Check if a certificate should be generated.
-        // ---------------------------------
+        quiz.setScore(score);
+        if (student != null && course != null && lesson != null) {
+            try {
+                student.refreshEnrolledCoursesFromCatalog();
+                Course enrolledCourse = null;
+                for (Course savedCourse : student.getEnrolledCourses()) {
+                    if (savedCourse.getCourseId() == course.getCourseId()) {
+                        enrolledCourse = savedCourse;
+                        break;
+                    }
+                }
+                if (enrolledCourse == null) {
+                    enrolledCourse = course;
+                    student.getEnrolledCourses().add(enrolledCourse);
+                }
 
-        this.dispose(); // Close the quiz window
+                for (Lesson savedLesson : enrolledCourse.getLessons()) {
+                    if (savedLesson.getLessonId() == lesson.getLessonId() && savedLesson.getQuiz() != null) {
+                        savedLesson.getQuiz().setScore(score);
+                        break;
+                    }
+                }
+
+                int completed = 0;
+                int available = 0;
+                ArrayList<Quiz> quizzes = new ArrayList<>();
+                ArrayList<Integer> scores = new ArrayList<>();
+                for (Lesson courseLesson : enrolledCourse.getLessons()) {
+                    if (courseLesson.getQuiz() == null) continue;
+                    available++;
+                    int savedScore = courseLesson.getQuiz().getScore();
+                    if (courseLesson.getQuiz().isPassed(savedScore)) completed++;
+                    quizzes.add(courseLesson.getQuiz());
+                    scores.add(savedScore);
+                }
+                enrolledCourse.setProgress(available == 0 ? 0.0 : (completed * 100.0 / available));
+                student.saveProgress();
+
+                if (!quizzes.isEmpty() && completed == available) {
+                    CertificateGenerator.generateCertificateIfPassed(
+                            String.valueOf(student.getUserId()), String.valueOf(enrolledCourse.getCourseId()),
+                            enrolledCourse.getTitle(), quizzes, scores);
+                }
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(this, "Could not save quiz results: " + ex.getMessage(),
+                        "Save Error", JOptionPane.ERROR_MESSAGE);
+            }
+        }
+
+        this.dispose();
         // You might want to open the StudentDashboardFrame or CourseWindowMine again here
     }
 

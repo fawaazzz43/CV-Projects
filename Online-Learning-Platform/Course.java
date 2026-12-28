@@ -71,9 +71,11 @@ public class Course {
     }
 
     public ArrayList<Lesson> getLessons() {
+        if (lessons == null) lessons = new ArrayList<>();
         return lessons;
     }
     public ArrayList<Student> getStudentsIncourse() {
+        if (studentsIncourse == null) studentsIncourse = new ArrayList<>();
         return studentsIncourse;
     }
     public int getCourseId() {
@@ -91,7 +93,7 @@ public class Course {
     public void setStatus(String status) {this.status = status;}
     public void AddStudent(Student student)
     {
-        studentsIncourse.add(student);
+        getStudentsIncourse().add(student);
     }
 
 

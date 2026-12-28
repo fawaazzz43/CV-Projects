@@ -28,6 +28,8 @@ public class SignUpFrame extends javax.swing.JFrame {
         studentCheckBox = new javax.swing.JCheckBox();
         instructorCheckBox = new javax.swing.JCheckBox();
         adminCheckBox = new javax.swing.JCheckBox();
+        adminCheckBox.setEnabled(false);
+        adminCheckBox.setToolTipText("Administrator accounts are created by an existing administrator.");
 
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
 
@@ -56,8 +58,8 @@ public class SignUpFrame extends javax.swing.JFrame {
         instructorCheckBox.setText("Instructor");
         instructorCheckBox.addActionListener(evt -> roleCheckBoxSelected("instructor"));
 
-        adminCheckBox.setText("Admin");
-        adminCheckBox.addActionListener(evt -> roleCheckBoxSelected("admin"));
+        adminCheckBox.setText("Admin (managed by system)");
+        adminCheckBox.setEnabled(false);
 
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
         getContentPane().setLayout(layout);
@@ -143,15 +145,12 @@ public class SignUpFrame extends javax.swing.JFrame {
             JOptionPane.showMessageDialog(this, "Password is required!");
             return;
         }
-        if (role.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Please select a role!");
+        if (role.isEmpty() || role.equals("admin")) {
+            JOptionPane.showMessageDialog(this, "Please select Student or Instructor.");
             return;
         }
 
         int userId = generateUserId();
-
-        User userFile = new User("users.json");
-        userFile.load();
 
         SignUp signUp = new SignUp();
 
@@ -193,7 +192,6 @@ public class SignUpFrame extends javax.swing.JFrame {
             e.printStackTrace();
         }
 
-        userFile.save();
         JOptionPane.showMessageDialog(this, "User added successfully!");
         this.setVisible(false);
     }

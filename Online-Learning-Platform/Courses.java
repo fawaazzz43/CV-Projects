@@ -1,27 +1,20 @@
 package lab7;
 
-import lab7.Course;
 import org.json.JSONArray;
 import org.json.JSONObject;
-
 import java.io.IOException;
-
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.reflect.TypeToken;
-import java.io.FileWriter;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
-import java.util.List;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 
 public class Courses {
     private static ArrayList<Course> courses = new ArrayList<>();
-    private String FileName;
+    private final String fileName;
 
-    public Courses(String FileName)
-    {
-        this.FileName = FileName;
+    public Courses(String fileName) {
+        this.fileName = fileName;
     }
 
     public ArrayList<Course> getCourses() {
@@ -29,52 +22,73 @@ public class Courses {
     }
 
     public void load() throws IOException {
-        courses = new ArrayList<>();
-
-        String jsonString = new String(Files.readAllBytes(Paths.get(FileName)));
-
-        if (jsonString.trim().isEmpty() || jsonString.trim().equals("[]")) {
+        ArrayList<Course> loaded = new ArrayList<>();
+        String json = new String(Files.readAllBytes(Paths.get(fileName)), StandardCharsets.UTF_8);
+        if (json.trim().isEmpty() || json.trim().equals("[]")) {
+            courses = loaded;
             return;
         }
 
-        try {
-            JSONArray jsonArray = new JSONArray(jsonString);
+        JSONArray array = new JSONArray(json);
+        for (int i = 0; i < array.length(); i++) {
+            JSONObject obj = array.getJSONObject(i);
+            Course course = new Course(obj.optInt("courseId"),
+                    obj.optString("title"), obj.optString("description"),
+                    obj.optInt("instructorId"), obj.optString("status", "PENDING"));
+            course.setNumberOflessons(obj.optInt("numberOflessons", 0));
+            course.setProgress(obj.optDouble("progress", 0.0));
 
-            for (int i = 0; i < jsonArray.length(); i++) {
-                JSONObject courseObj = jsonArray.getJSONObject(i);
+            JSONArray lessons = obj.optJSONArray("lessons");
+            if (lessons != null) {
+                for (int j = 0; j < lessons.length(); j++) {
+                    JSONObject lessonObj = lessons.optJSONObject(j);
+                    if (lessonObj == null) continue;
 
-                Course course = new Course(
-                        courseObj.getInt("courseId"),
-                        courseObj.getString("title"),
-                        courseObj.getString("description"),
-                        courseObj.getInt("instructorId"),
-                        courseObj.getString("status")
-                );
-
-                if (courseObj.has("lessons"))
-                {
-                    JSONArray lessonsArray = courseObj.getJSONArray("lessons");
-                    for (int j = 0; j < lessonsArray.length(); j++)
-                    {
-                        JSONObject quizObj = lessonsArray.getJSONObject(j).getJSONObject("quiz");
-
-                        JSONObject lessonObj = lessonsArray.getJSONObject(j);
-                        Lesson lesson = new Lesson(
-                                lessonObj.getInt("lessonId"),
-                                lessonObj.getString("title"),
-                                lessonObj.getString("content")
-                                , new Quiz ( quizObj.getString("title"), quizObj.getInt("numberOfQuestions")) );
-
-                        course.getLessons().add(lesson);
+                    Quiz quiz = null;
+                    JSONObject quizObj = lessonObj.optJSONObject("quiz");
+                    if (quizObj != null) {
+                        quiz = new Quiz(quizObj.optString("title"),
+                                quizObj.optInt("numberOfQuestions"));
+                        quiz.setScore(quizObj.optInt("score", 0));
+                        JSONArray questions = quizObj.optJSONArray("questions");
+                        if (questions != null) {
+                            for (int q = 0; q < questions.length(); q++) {
+                                JSONObject questionObj = questions.optJSONObject(q);
+                                if (questionObj == null) continue;
+                                JSONArray optionArray = questionObj.optJSONArray("options");
+                                String[] options = new String[optionArray == null ? 0 : optionArray.length()];
+                                for (int k = 0; k < options.length; k++) options[k] = optionArray.optString(k);
+                                quiz.addQuestion(new Questions(questionObj.optString("questionText"),
+                                        questionObj.optString("correctAnswer"), options,
+                                        questionObj.optInt("QuestionsId", questionObj.optInt("questionsId"))));
+                            }
+                        }
                     }
-                }
 
-                courses.add(course);
+                    Lesson lesson = new Lesson(lessonObj.optInt("lessonId"),
+                            lessonObj.optString("title"), lessonObj.optString("content"), quiz);
+                    JSONArray resources = lessonObj.optJSONArray("resources");
+                    if (resources != null) {
+                        for (int r = 0; r < resources.length(); r++) lesson.addResource(resources.optString(r));
+                    }
+                    course.getLessons().add(lesson);
+                }
             }
-        } catch (Exception e) {
-            System.out.println("Error parsing courses JSON: " + e.getMessage());
-            e.printStackTrace();
+
+            JSONArray enrolled = obj.optJSONArray("studentsIncourse");
+            if (enrolled != null) {
+                for (int j = 0; j < enrolled.length(); j++) {
+                    JSONObject studentObj = enrolled.optJSONObject(j);
+                    if (studentObj == null) continue;
+                    course.AddStudent(new Student(studentObj.optInt("userId"),
+                            studentObj.optString("role", "student"),
+                            studentObj.optString("username"), studentObj.optString("email"),
+                            studentObj.optString("passwordHash")));
+                }
+            }
+            loaded.add(course);
         }
+        courses = loaded;
     }
 
     public void addCourse(Course course) {
@@ -85,71 +99,76 @@ public class Courses {
         courses.remove(course);
     }
 
-    // In Courses.java
+    public void SaveToJsonCourses() throws IOException {
+        JSONArray array = new JSONArray();
+        for (Course course : courses) {
+            JSONObject courseObj = new JSONObject();
+            courseObj.put("courseId", course.getCourseId());
+            courseObj.put("title", course.getTitle());
+            courseObj.put("description", course.getDescription());
+            courseObj.put("instructorId", course.getInstructorId());
+            courseObj.put("status", course.getStatus());
+            courseObj.put("numberOflessons", course.getNumberOflessons());
+            courseObj.put("progress", course.getProgress());
 
-    // REPLACE the existing SaveToJsonCourses method with this one.
-    // In Courses.java
+            JSONArray lessons = new JSONArray();
+            for (Lesson lesson : course.getLessons()) {
+                JSONObject lessonObj = new JSONObject();
+                lessonObj.put("lessonId", lesson.getLessonId());
+                lessonObj.put("title", lesson.getTitle());
+                lessonObj.put("content", lesson.getContent());
+                JSONArray resources = new JSONArray();
+                for (String resource : lesson.getResources()) resources.put(resource);
+                lessonObj.put("resources", resources);
 
-    // REPLACE the existing SaveToJsonCourses method with this one.
-    public void SaveToJsonCourses() throws IOException
-    {
-        JSONArray arr = new JSONArray();
-
-        for (Course c : courses)
-        {
-            // Manually build the JSON object to ensure all data is included
-            JSONObject courseJson = new JSONObject();
-            courseJson.put("courseId", c.getCourseId());
-            courseJson.put("title", c.getTitle());
-            courseJson.put("description", c.getDescription());
-            courseJson.put("instructorId", c.getInstructorId());
-            courseJson.put("status", c.getStatus());
-
-            // Serialize lessons
-            JSONArray lessonsArray = new JSONArray();
-            for (Lesson lesson : c.getLessons()) {
-                JSONObject lessonJson = new JSONObject();
-                lessonJson.put("lessonId", lesson.getLessonId());
-                lessonJson.put("title", lesson.getTitle());
-                lessonJson.put("content", lesson.getContent());
-                lessonJson.put("resources", new JSONArray()); // Empty resources array
-                lessonsArray.put(lessonJson);
+                Quiz quiz = lesson.getQuiz();
+                if (quiz == null) {
+                    lessonObj.put("quiz", JSONObject.NULL);
+                } else {
+                    JSONObject quizObj = new JSONObject();
+                    quizObj.put("title", quiz.getTitle());
+                    quizObj.put("numberOfQuestions", quiz.getNumberOfQuestions());
+                    quizObj.put("score", quiz.getScore());
+                    JSONArray questions = new JSONArray();
+                    for (Questions question : quiz.getQuestions()) {
+                        JSONObject questionObj = new JSONObject();
+                        questionObj.put("QuestionsId", question.getQuestionsId());
+                        questionObj.put("questionText", question.getQuestionText());
+                        questionObj.put("correctAnswer", question.getCorrectAnswer());
+                        questionObj.put("options", new JSONArray(question.getOptions() == null
+                                ? new String[0] : question.getOptions()));
+                        questions.put(questionObj);
+                    }
+                    quizObj.put("questions", questions);
+                    lessonObj.put("quiz", quizObj);
+                }
+                lessons.put(lessonObj);
             }
-            courseJson.put("lessons", lessonsArray);
+            courseObj.put("lessons", lessons);
 
-            // Serialize students in course - THIS IS WHAT WAS MISSING
-            JSONArray studentsArray = new JSONArray();
-            for (Student student : c.getStudentsIncourse()) {
-                JSONObject studentJson = new JSONObject();
-                studentJson.put("userId", student.getUserId());
-                studentJson.put("username", student.getUsername());
-                studentJson.put("email", student.getEmail());
-                studentJson.put("passwordHash", student.getPasswordHash());
-                studentJson.put("role", student.getRole());
-                studentsArray.put(studentJson);
+            JSONArray students = new JSONArray();
+            for (Student student : course.getStudentsIncourse()) {
+                JSONObject studentObj = new JSONObject();
+                studentObj.put("userId", student.getUserId());
+                studentObj.put("username", student.getUsername());
+                studentObj.put("email", student.getEmail());
+                studentObj.put("passwordHash", student.getPasswordHash());
+                studentObj.put("role", student.getRole());
+                students.put(studentObj);
             }
-            courseJson.put("studentsIncourse", studentsArray);
-
-            arr.put(courseJson);
+            courseObj.put("studentsIncourse", students);
+            array.put(courseObj);
         }
-
-        try (FileWriter file = new FileWriter(FileName))
-        {
-            file.write(arr.toString(4));
-        }
-        catch (Exception e)
-        {
-            e.printStackTrace();
-        }
+        Files.write(Paths.get(fileName), array.toString(4).getBytes(StandardCharsets.UTF_8),
+                StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
     }
 
-    public void UpdateStudentOfCourse(Course course, Student student) throws IOException
-    {
-        for (int i = 0; i < courses.size(); i++)
-        {
-            if (courses.get(i).getCourseId()==(course.getCourseId()))
-            {
-                courses.get(i).AddStudent(student);
+    public void UpdateStudentOfCourse(Course course, Student student) {
+        for (Course current : courses) {
+            if (current.getCourseId() == course.getCourseId()) {
+                boolean exists = current.getStudentsIncourse().stream()
+                        .anyMatch(s -> s.getUserId() == student.getUserId());
+                if (!exists) current.AddStudent(student);
                 break;
             }
         }

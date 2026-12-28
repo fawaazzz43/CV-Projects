@@ -25,7 +25,7 @@ public class CertificateGUI extends javax.swing.JFrame {
         add(downloadButton, "South");
         setSize(400, 300);
         setTitle("Certificate Earned");
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 
         loadCertificates();
 

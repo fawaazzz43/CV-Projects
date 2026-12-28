@@ -12,9 +12,9 @@ import java.util.HashMap;
 import java.lang.reflect.Type;
 public class User {
     
-    private static ArrayList<Student> students;
-    private static ArrayList<Instructor> instructors;
-    private static ArrayList<admin> admins ;
+    private ArrayList<Student> students;
+    private ArrayList<Instructor> instructors;
+    private ArrayList<admin> admins ;
     private String filename;
     
     public User(String filename) {
@@ -22,14 +22,17 @@ public class User {
     }
 
     public ArrayList<Student> getStudents() {
+        if (students == null) students = new ArrayList<>();
         return students;
     }
 
     public ArrayList<Instructor> getInstructors() {
+        if (instructors == null) instructors = new ArrayList<>();
         return instructors;
     }
 
     public ArrayList<admin> getAdmins() {
+        if (admins == null) admins = new ArrayList<>();
         return admins;
     }
     
@@ -59,6 +62,14 @@ public class User {
             if (instructors == null) instructors = new ArrayList<>();
             if (admins == null) admins = new ArrayList<>();
 
+            // Keep one initial administrator available for first-time setup.
+            if (admins.isEmpty()) {
+                admins.add(new admin(1, "admin", "System Administrator",
+                        "admin@skillforge.local",
+                        SignUp.hashPassword("ChangeMe@123")));
+                save();
+            }
+
         } catch (Exception e) {
             System.out.println("Error Loading File OR file doesn't exist: " + e.getMessage());
             students = new ArrayList<>();
@@ -73,9 +84,9 @@ public class User {
         Gson gson = new GsonBuilder().setPrettyPrinting().create();
 
         Map<String, Object> data = new HashMap<>();
-        data.put("students", students);
-        data.put("instructors", instructors);
-        data.put("admins", admins);
+        data.put("students", students == null ? new ArrayList<>() : students);
+        data.put("instructors", instructors == null ? new ArrayList<>() : instructors);
+        data.put("admins", admins == null ? new ArrayList<>() : admins);
         gson.toJson(data, writer);
     } catch (Exception e) {
         System.out.println("Error Saving File: " + e.getMessage());
@@ -84,6 +95,7 @@ public class User {
 
     public Student searchStudentById(String email)
     {
+        if (students == null) load();
         
             for ( Student student : students )
             {
@@ -97,6 +109,7 @@ public class User {
     }
     public Instructor searchInstructorById(String email)
     {
+        if (instructors == null) load();
         
             for ( Instructor instructor : instructors )
             {
@@ -111,6 +124,7 @@ public class User {
 
     public admin searchAdminById(String email)
     {
+        if (admins == null) load();
 
         for ( admin admin : admins )
         {

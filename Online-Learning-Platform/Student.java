@@ -16,6 +16,7 @@ public class Student {
     String email;
     String passwordHash;
     ArrayList<Course> enrolledCourses;
+    ArrayList<Certificate> certificates = new ArrayList<>();
 
     public Student(int userId, String role, String username, String email, String passwordHash) {
         this.userId = userId;
@@ -27,125 +28,132 @@ public class Student {
         this.enrolledCourses = new ArrayList<>();
     }
 
-    // --- FIXED SEARCH METHOD ---
     public ArrayList<Course> search(String word) {
         try {
-            String content = new String(Files.readAllBytes(Paths.get("courses.json")));
-            JSONArray array = new JSONArray(content);
-
-            ArrayList<Course> coursesOfSearch = new ArrayList<>();
-
-            for (int i = 0; i < array.length(); i++) {
-                JSONObject object = array.getJSONObject(i);
-
-                // Check if title matches the search word (case-insensitive)
-                if (object.getString("title").toLowerCase().contains(word.toLowerCase()) && object.getString("status").toUpperCase().equals("APPROVED")) {
-
-                    // 1. Create the Course object
-                    Course course = new Course(
-                            object.getInt("courseId"),
-                            object.getString("title"),
-                            object.getString("description"),
-                            object.getInt("instructorId"),
-                            object.getString("status")
-                    );
-
-                    // 2. CRITICAL FIX: Manually parse and add lessons to the course
-                    if (object.has("lessons"))
-                    {
-                        JSONArray lessonsArray = object.getJSONArray("lessons");
-                        for (int j = 0; j < lessonsArray.length(); j++)
-                        {
-                            JSONObject quizObj = lessonsArray.getJSONObject(j).getJSONObject("quiz");
-
-                            JSONObject lessonObj = lessonsArray.getJSONObject(j);
-                            Lesson lesson = new Lesson(
-                                    lessonObj.getInt("lessonId"),
-                                    lessonObj.getString("title"),
-                                    lessonObj.getString("content")
-                                    , new Quiz ( quizObj.getString("title") , quizObj.getInt("numberOfQuestions")) );
-
-                            course.getLessons().add(lesson);
-                        }
-                    }
-
-                    // 3. Add the fully populated course to the list
-                    coursesOfSearch.add(course);
+            Courses courseStore = new Courses("courses.json");
+            courseStore.load();
+            ArrayList<Course> matches = new ArrayList<>();
+            String term = word == null ? "" : word.trim().toLowerCase();
+            for (Course course : courseStore.getCourses()) {
+                if ("APPROVED".equalsIgnoreCase(course.getStatus())
+                        && course.getTitle().toLowerCase().contains(term)) {
+                    matches.add(course);
                 }
             }
-
-            if (!coursesOfSearch.isEmpty()) {
-                //System.out.println("vv");
-                return coursesOfSearch;
-            } else {
-                //System.out.println("bb");
-                return null;
-            }
+            return matches;
         } catch (Exception e) {
-            System.out.println("Error in search: " + e);
-            e.printStackTrace();
-            return null;
+            System.err.println("Unable to search courses: " + e.getMessage());
+            return new ArrayList<>();
         }
     }
 
     public void enroll(Course course) throws IOException {
-        // Add to local list
-        enrolledCourses.add(course);
+        if (course == null) return;
+        boolean alreadyEnrolled = getEnrolledCourses().stream()
+                .anyMatch(existing -> existing.getCourseId() == course.getCourseId());
+        if (!alreadyEnrolled) getEnrolledCourses().add(course);
 
-        // Update the Course file (adds student to the course's student list)
-        Courses courses = new Courses("courses.json");
-        courses.load();
-        courses.UpdateStudentOfCourse(course, this);
-        courses.SaveToJsonCourses();
-
-        // Update the User file (adds course to the student's enrolled list)
+        Courses courseStore = new Courses("courses.json");
+        courseStore.load();
+        courseStore.UpdateStudentOfCourse(course, this);
+        courseStore.SaveToJsonCourses();
         updateUserInUsersFile();
     }
 
     private void updateUserInUsersFile() {
         try {
             String content = new String(Files.readAllBytes(Paths.get("users.json")));
-            JSONObject jsonObj = new JSONObject(content);
-            JSONArray students = jsonObj.getJSONArray("students");
+            JSONObject root = new JSONObject(content);
+            JSONArray students = root.optJSONArray("students");
+            if (students == null) return;
 
-
-            // Find and update the current student
             for (int i = 0; i < students.length(); i++) {
                 JSONObject studentObj = students.getJSONObject(i);
-                if (studentObj.getInt("userId") == this.userId) {
-                    
+                if (studentObj.optInt("userId") != this.userId) continue;
 
-                    // Convert enrolledCourses to JSON array
-                    JSONArray enrolledCoursesArray = new JSONArray();
-                    for (Course course : this.enrolledCourses) {
-                        JSONObject courseObj = new JSONObject();
-                        courseObj.put("courseId", course.getCourseId());
-                        courseObj.put("title", course.getTitle());
+                JSONArray enrolled = new JSONArray();
+                for (Course course : getEnrolledCourses()) {
+                    JSONObject courseObj = new JSONObject();
+                    courseObj.put("courseId", course.getCourseId());
+                    courseObj.put("title", course.getTitle());
+                    courseObj.put("description", course.getDescription());
+                    courseObj.put("instructorId", course.getInstructorId());
+                    courseObj.put("status", course.getStatus());
+                    courseObj.put("numberOflessons", course.getNumberOflessons());
+                    courseObj.put("progress", course.getProgress());
 
-                        // Important: We should also save lessons here if we want them
-                        // to persist without needing to re-fetch from courses.json every time
-                        JSONArray lessonsArray = new JSONArray();
-                        for(Lesson l : course.getLessons()){
-                            JSONObject lObj = new JSONObject();
-                            lObj.put("lessonId", l.getLessonId());
-                            lObj.put("title", l.getTitle());
-                            lObj.put("content", l.getContent());
-                            lessonsArray.put(lObj);
+                    JSONArray lessons = new JSONArray();
+                    for (Lesson lesson : course.getLessons()) {
+                        JSONObject lessonObj = new JSONObject();
+                        lessonObj.put("lessonId", lesson.getLessonId());
+                        lessonObj.put("title", lesson.getTitle());
+                        lessonObj.put("content", lesson.getContent());
+                        JSONArray resources = new JSONArray();
+                        for (String resource : lesson.getResources()) resources.put(resource);
+                        lessonObj.put("resources", resources);
+
+                        Quiz quiz = lesson.getQuiz();
+                        if (quiz == null) {
+                            lessonObj.put("quiz", JSONObject.NULL);
+                        } else {
+                            JSONObject quizObj = new JSONObject();
+                            quizObj.put("title", quiz.getTitle());
+                            quizObj.put("numberOfQuestions", quiz.getNumberOfQuestions());
+                            quizObj.put("score", quiz.getScore());
+                            JSONArray questions = new JSONArray();
+                            for (Questions question : quiz.getQuestions()) {
+                                JSONObject questionObj = new JSONObject();
+                                questionObj.put("QuestionsId", question.getQuestionsId());
+                                questionObj.put("questionText", question.getQuestionText());
+                                questionObj.put("correctAnswer", question.getCorrectAnswer());
+                                questionObj.put("options", new JSONArray(question.getOptions() == null
+                                        ? new String[0] : question.getOptions()));
+                                questions.put(questionObj);
+                            }
+                            quizObj.put("questions", questions);
+                            lessonObj.put("quiz", quizObj);
                         }
-                        courseObj.put("lessons", lessonsArray);
-
-                        enrolledCoursesArray.put(courseObj);
+                        lessons.put(lessonObj);
                     }
-                    studentObj.put("enrolledCourses", enrolledCoursesArray);
-                    break;
+                    courseObj.put("lessons", lessons);
+                    enrolled.put(courseObj);
                 }
+                studentObj.put("enrolledCourses", enrolled);
+                break;
             }
 
-            // Write back to file
-            Files.write(Paths.get("users.json"), jsonObj.toString(4).getBytes(), StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+            Files.write(Paths.get("users.json"), root.toString(4).getBytes(),
+                    StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+        } catch (Exception e) {
+            throw new RuntimeException("Could not update enrolled courses", e);
+        }
+    }
 
-        } catch (IOException e) {
-            throw new RuntimeException(e);
+    public void saveProgress() {
+        updateUserInUsersFile();
+        try {
+            User userStore = new User("users.json");
+            userStore.load();
+            Courses catalog = new Courses("courses.json");
+            catalog.load();
+
+            for (Course catalogCourse : catalog.getCourses()) {
+                double totalProgress = 0.0;
+                int enrolledCount = 0;
+                for (Student savedStudent : userStore.getStudents()) {
+                    for (Course enrolled : savedStudent.getEnrolledCourses()) {
+                        if (enrolled.getCourseId() == catalogCourse.getCourseId()) {
+                            totalProgress += enrolled.getProgress();
+                            enrolledCount++;
+                            break;
+                        }
+                    }
+                }
+                catalogCourse.setProgress(enrolledCount == 0 ? 0.0 : totalProgress / enrolledCount);
+            }
+            catalog.SaveToJsonCourses();
+        } catch (Exception ex) {
+            System.err.println("Could not update course progress summary: " + ex.getMessage());
         }
     }
 
@@ -174,8 +182,63 @@ public class Student {
     }
 
     public ArrayList<Course> getEnrolledCourses() {
+        if (enrolledCourses == null) enrolledCourses = new ArrayList<>();
         return enrolledCourses;
     }
+
+    public ArrayList<Certificate> getCertificates() {
+        if (certificates == null) certificates = new ArrayList<>();
+        return certificates;
+    }
+
+    /** Refreshes old enrolment snapshots with the current course content while
+     * keeping this student's quiz scores and progress. */
+    public void refreshEnrolledCoursesFromCatalog() throws IOException {
+        Courses catalog = new Courses("courses.json");
+        catalog.load();
+        ArrayList<Course> refreshed = new ArrayList<>();
+        for (Course oldCourse : getEnrolledCourses()) {
+            Course source = null;
+            for (Course candidate : catalog.getCourses()) {
+                if (candidate.getCourseId() == oldCourse.getCourseId()) {
+                    source = candidate;
+                    break;
+                }
+            }
+            if (source == null) { refreshed.add(oldCourse); continue; }
+            Course copy = new Course(source.getCourseId(), source.getTitle(), source.getDescription(),
+                    source.getInstructorId(), source.getStatus());
+            copy.setNumberOflessons(source.getNumberOflessons());
+            copy.setProgress(oldCourse.getProgress());
+            for (Lesson sourceLesson : source.getLessons()) {
+                Lesson lessonCopy = new Lesson(sourceLesson.getLessonId(), sourceLesson.getTitle(),
+                        sourceLesson.getContent(), copyQuiz(sourceLesson.getQuiz()));
+                for (String resource : sourceLesson.getResources()) lessonCopy.addResource(resource);
+                for (Lesson oldLesson : oldCourse.getLessons()) {
+                    if (oldLesson.getLessonId() == sourceLesson.getLessonId()
+                            && oldLesson.getQuiz() != null && lessonCopy.getQuiz() != null) {
+                        lessonCopy.getQuiz().setScore(oldLesson.getQuiz().getScore());
+                        break;
+                    }
+                }
+                copy.getLessons().add(lessonCopy);
+            }
+            refreshed.add(copy);
+        }
+        enrolledCourses = refreshed;
+    }
+
+    private Quiz copyQuiz(Quiz source) {
+        if (source == null) return null;
+        Quiz copy = new Quiz(source.getTitle(), source.getNumberOfQuestions());
+        copy.setScore(source.getScore());
+        for (Questions q : source.getQuestions()) {
+            copy.addQuestion(new Questions(q.getQuestionText(), q.getCorrectAnswer(),
+                    q.getOptions() == null ? new String[0] : q.getOptions().clone(), q.getQuestionsId()));
+        }
+        return copy;
+    }
+
 
     public String getEmail() {
         return email;

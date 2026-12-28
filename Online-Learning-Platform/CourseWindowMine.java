@@ -122,7 +122,7 @@ public class CourseWindowMine extends javax.swing.JFrame {
             JOptionPane.showMessageDialog(this, "The quiz exists but contains no questions.", "No Questions", JOptionPane.INFORMATION_MESSAGE);
         } else {
             // Only proceed if the quiz object is not null and has questions
-            new QuizFram(quiz).setVisible(true);
+            new QuizFram(quiz, student, course, selectedLesson).setVisible(true);
             // this.dispose(); // Optional: uncomment if you want to close CourseWindowMine
         }
         // *** FIX END HERE ***

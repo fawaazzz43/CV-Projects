@@ -35,19 +35,22 @@ public class SignUp {
 
     public void AddStudent(Student student) {
         
-        allStudents.add(student);
+        user.load();
+        user.getStudents().add(student);
         user.save();
        
     }
     public void AddInstructor(Instructor instructor) {
         
-        allInstructors.add(instructor);
+        user.load();
+        user.getInstructors().add(instructor);
         user.save();
         
     }
     public void AddAdmin(admin admin)
     {
-        allAdmins.add(admin);
+        user.load();
+        user.getAdmins().add(admin);
         user.save();
     }
 
@@ -80,12 +83,17 @@ public class SignUp {
             return 1;
         }
         for (Student student : allStudents) {
-            if (student.getEmail().equals(email)) {
+            if (student.getEmail().equalsIgnoreCase(email)) {
                 return 2;
             }
         }
         for (Instructor instructor : allInstructors) {
-            if (instructor.getEmail().equals(email)) {
+            if (instructor.getEmail().equalsIgnoreCase(email)) {
+                return 2;
+            }
+        }
+        for (admin administrator : allAdmins) {
+            if (administrator.getEmail().equalsIgnoreCase(email)) {
                 return 2;
             }
         }

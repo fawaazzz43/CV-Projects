@@ -24,7 +24,21 @@ public class StudentDashboardFrame extends javax.swing.JFrame
     {
         this.student = student;
         initComponents();
+        try {
+            if (this.student != null) this.student.refreshEnrolledCoursesFromCatalog();
+        } catch (IOException ex) {
+            JOptionPane.showMessageDialog(this, "Could not refresh your courses: " + ex.getMessage(),
+                    "Course loading error", JOptionPane.ERROR_MESSAGE);
+        }
         loadPreviousCourses();
+        JMenuBar menuBar = new JMenuBar();
+        JMenu accountMenu = new JMenu("Account");
+        JMenuItem certificatesItem = new JMenuItem("My Certificates");
+        certificatesItem.addActionListener(event ->
+                new CertificateGUI(String.valueOf(this.student.getUserId())).setVisible(true));
+        accountMenu.add(certificatesItem);
+        menuBar.add(accountMenu);
+        setJMenuBar(menuBar);
     }
 
     private void loadPreviousCourses() {

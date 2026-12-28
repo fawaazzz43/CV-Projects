@@ -51,3 +51,12 @@ The login window is the main entry point. Run the commands while your terminal i
 - `lib/` contains the libraries used by the application.
 
 The JSON files in this folder are used to store the sample users and course data. Keep them beside the application when running it.
+
+## First administrator account
+
+If `users.json` does not contain an administrator yet, the application creates one on first load:
+
+- Email: `admin@skillforge.local`
+- Password: `ChangeMe@123`
+
+Administrator registration is disabled on the public sign-up form. Change the initial password before using this project with real users. The starter account is intended only for local/demo setup.

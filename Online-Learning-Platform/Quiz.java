@@ -28,6 +28,7 @@ public class Quiz {
     
     public Quiz(String title,int numberOfQuestions) {
         this.title = title;
+        this.numberOfQuestions = numberOfQuestions;
         this.questions = new ArrayList<>();
     }
 
@@ -48,7 +49,7 @@ public class Quiz {
     {
         boolean passed=true;
         boolean faild=false;
-        if(score>=(this.numberOfQuestions)/2)
+        if(score >= Math.ceil(this.numberOfQuestions / 2.0))
         {
             return passed;
         }
@@ -60,6 +61,10 @@ public class Quiz {
 
     public int getScore() {
         return score;
+    }
+
+    public void setScore(int score) {
+        this.score = Math.max(0, score);
     }
 
 

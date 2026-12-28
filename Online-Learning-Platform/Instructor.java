@@ -31,14 +31,24 @@ public class Instructor{
     }
 
     public ArrayList<Course> getCreatedCourses() {
+        if (createdCourses == null) createdCourses = new ArrayList<>();
+        if (courses == null) courses = new Courses("courses.json");
+        try {
+            courses.load();
+            refreshCreatedCourses();
+        } catch (IOException ex) {
+            System.err.println("Could not load instructor courses: " + ex.getMessage());
+        }
         return createdCourses;
     }
 
     public Courses getCourses() {
+        if (courses == null) courses = new Courses("courses.json");
         return courses;
     }
 
     public User getUser() {
+        if (user == null) user = new User("users.json");
         return user;
     }
     public Instructor(int userId, String role, String username, String email, String passwordHash) throws IOException
@@ -49,20 +59,28 @@ public class Instructor{
         this.email = email;
         this.passwordHash = passwordHash;
         courses.load();
-        user.load();
+        refreshCreatedCourses();
     }
 
-    public void Createcourse(int courseId, String title, String description) throws IOException
-    {
-        Course course = new Course(courseId,title,description,this.userId,"PENDING");
-        Courses courses = new Courses("courses.json");
-        User user=new User("users.json");
-                user.load();
-                courses.load();
+    private void refreshCreatedCourses() {
+        if (createdCourses == null) createdCourses = new ArrayList<>();
+        if (courses == null) courses = new Courses("courses.json");
+        createdCourses.clear();
+        for (Course course : courses.getCourses()) {
+            if (course.getInstructorId() == this.userId) createdCourses.add(course);
+        }
+    }
+
+    public void Createcourse(int courseId, String title, String description) throws IOException {
+        courses.load();
+        for (Course existing : courses.getCourses()) {
+            if (existing.getCourseId() == courseId) throw new IOException("Course ID already exists.");
+        }
+        Course course = new Course(courseId, title, description, this.userId, "PENDING");
         courses.addCourse(course);
-        this.createdCourses.add(course);
-        courses.SaveToJsonCourses(); 
-    user.save();           }
+        courses.SaveToJsonCourses();
+        refreshCreatedCourses();
+    }
 
     public void Editcourse(Course course, int courseId, String title, String description, int instructorId) throws IOException
     {
@@ -71,6 +89,7 @@ public class Instructor{
         User user=new User("users.json");
                 user.load();
                 courses.load();
+                refreshCreatedCourses();
           for(Course c: this.createdCourses)
               if(c.getCourseId()==(course.getCourseId()))
                    cu=c;
@@ -84,96 +103,74 @@ public class Instructor{
         courses.SaveToJsonCourses();
         user.save();
         courses.load();
-        user.load();
+        refreshCreatedCourses();
     }
-    public void deleteCourse(int courseId) throws IOException
-    {Courses courses = new Courses("courses.json");
-    User user=new User("users.json");
-courses.load();
-user.load();
-        for(Course course : courses.getCourses()){
-            if(course.getCourseId()==(courseId)){
-                courses.deleteCourse(course);
-                createdCourses.remove(course);
-                break;}
+    public void deleteCourse(int courseId) throws IOException {
+        courses.load();
+        courses.getCourses().removeIf(course -> course.getCourseId() == courseId
+                && course.getInstructorId() == this.userId);
+        courses.SaveToJsonCourses();
+
+        User store = new User("users.json");
+        store.load();
+        for (Student student : store.getStudents()) {
+            student.getEnrolledCourses().removeIf(course -> course.getCourseId() == courseId);
         }
-        for(Course course : this.createdCourses){
-            if(course.getCourseId()==(courseId))
-        this.createdCourses.remove(course);
-        for(Student student:user.getStudents())
-            for(Course cours : student.getEnrolledCourses())
-                if(cours.getCourseId()==(courseId))
-                    student.getEnrolledCourses().remove(cours);
-         user.save();
-        courses.SaveToJsonCourses();
-        courses.load();
-        user.load();
-        
-    }}
-
-    public void Createlesson(Course course,int lessonId, String title, String content,Quiz quiz) throws IOException
-    {
-        Courses courses = new Courses("courses.json");
-    User user=new User("users.json");
-        Lesson lesson = new Lesson(lessonId,title,content,quiz);
-        course.getLessons().add(lesson);
-        courses.SaveToJsonCourses();
-        for(Course c : createdCourses)
-            if(c.getCourseId()==course.getCourseId())
-                c.getLessons().add(lesson);
-         user.save();
-        courses.SaveToJsonCourses();
-        courses.load();
-        user.load();
+        store.save();
+        refreshCreatedCourses();
     }
 
-
-    public void Editlesson(Course course,Lesson lesson,int lessonId, String title, String content) throws IOException
-    {
-        Courses courses = new Courses("courses.json");
-    User user=new User("users.json");
-    for(Course c : createdCourses)
-            if(c.getCourseId()==course.getCourseId()){
-               for(Lesson l :c.getLessons())
-                   if(l.getLessonId()==lessonId){
-                       l=lesson;
-                       break;}
-               break;}
-        if(!title.equals(""))
-            lesson.setTitle(title);
-        if(!content.equals(""))
-            lesson.setContent(content);
-        user.save();
-        courses.SaveToJsonCourses();
+    public void Createlesson(Course course, int lessonId, String title, String content, Quiz quiz) throws IOException {
         courses.load();
-        user.load();
-    }
-
-
-    public void Deletelesson(Course course,int lessonId) throws IOException
-    {
-         Courses courses = new Courses("courses.json");
-    User user=new User("users.json");
-        for(Lesson lesson : course.getLessons())
-        {
-            if (lesson.getLessonId()==(lessonId)){
-                lesson.setQuiz(null);
-                course.getLessons().remove(lesson);
-            break;}
+        refreshCreatedCourses();
+        Course target = null;
+        for (Course current : createdCourses) {
+            if (current.getCourseId() == course.getCourseId()) {
+                target = current;
+                break;
+            }
         }
-        for(Course c : createdCourses)
-            if(c.getCourseId()==course.getCourseId()){
-               for(Lesson l :c.getLessons())
-                   if(l.getLessonId()==lessonId){
-                       l.setQuiz(null);
-                       c.getLessons().remove(l);
-                       break;}
-               break;}
-        user.save();
+        if (target == null) throw new IOException("Course not found for this instructor.");
+        for (Lesson current : target.getLessons()) {
+            if (current.getLessonId() == lessonId) throw new IOException("Lesson ID already exists.");
+        }
+        target.getLessons().add(new Lesson(lessonId, title, content, quiz));
         courses.SaveToJsonCourses();
-        courses.load();
-        user.load();
+        refreshCreatedCourses();
     }
+
+    public void Editlesson(Course course, Lesson lesson, int lessonId, String title, String content) throws IOException {
+        courses.load();
+        refreshCreatedCourses();
+        Lesson target = null;
+        for (Course current : createdCourses) {
+            if (current.getCourseId() != course.getCourseId()) continue;
+            for (Lesson savedLesson : current.getLessons()) {
+                if (savedLesson.getLessonId() == lessonId) {
+                    target = savedLesson;
+                    break;
+                }
+            }
+        }
+        if (target == null) throw new IOException("Lesson not found.");
+        if (title != null && !title.isEmpty()) target.setTitle(title);
+        if (content != null && !content.isEmpty()) target.setContent(content);
+        courses.SaveToJsonCourses();
+        refreshCreatedCourses();
+    }
+
+    public void Deletelesson(Course course, int lessonId) throws IOException {
+        courses.load();
+        refreshCreatedCourses();
+        for (Course current : createdCourses) {
+            if (current.getCourseId() != course.getCourseId()) continue;
+            current.getLessons().removeIf(lesson -> lesson.getLessonId() == lessonId);
+            break;
+        }
+        courses.SaveToJsonCourses();
+        refreshCreatedCourses();
+    }
+
     public void EditQuiz(Course course,Lesson lesson,Quiz quiz,int quizID,String title,int numberOfQuestions) throws IOException
     {
         Courses courses = new Courses("courses.json");
@@ -192,7 +189,7 @@ user.load();
         user.save();
         courses.SaveToJsonCourses();
         courses.load();
-        user.load();
+        refreshCreatedCourses();
     }
     public void EditQuestions(Course course,Lesson lesson,Quiz quiz,Questions questions,String questionText, String correctAnswer, String[] options) throws IOException
     {
@@ -212,15 +209,18 @@ user.load();
             questions.setQuestionText(questionText);
         if(!correctAnswer.equals(""))
             questions.setCorrectAnswer(correctAnswer);
-        if(options!=null)
-            for(String option:options){
-                int i=0;
-                if(!option.equals(""))
-                    questions.getOptions()[i]=option;}
+        if(options != null) {
+            String[] updatedOptions = questions.getOptions() == null
+                    ? new String[options.length] : questions.getOptions().clone();
+            for (int i = 0; i < options.length && i < updatedOptions.length; i++) {
+                if (options[i] != null && !options[i].isEmpty()) updatedOptions[i] = options[i];
+            }
+            questions.setOptions(updatedOptions);
+        }
         user.save();
         courses.SaveToJsonCourses();
         courses.load();
-        user.load();
+        refreshCreatedCourses();
     }
     public void DeleteQuestions(Course course,Lesson lesson,Quiz quiz,Questions questions) throws IOException
     {
@@ -240,7 +240,7 @@ user.load();
     user.save();
         courses.SaveToJsonCourses();
         courses.load();
-        user.load();
+        refreshCreatedCourses();
     }
     public int getUserId()
     {
