@@ -114,8 +114,7 @@ class Window2(tk.Tk):
 
         options = [
             ("Minimax", "minimax"),
-            ("Alpha Beta", "alpha_beta"),
-            ("Expected", "expected")
+            ("Alpha Beta", "alpha_beta")
         ]
 
         for t, v in options:
