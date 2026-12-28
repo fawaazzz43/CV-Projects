@@ -33,15 +33,28 @@ class node:
                 children.append(node(board_copy))
         return children
 
-    def get_col (self,player) :
-        children = self.get_children(player)
-        max = 0
-        index = -1
-        for child in children:
-            if child.heurestic_function() > max :
-                max = child.heurestic_function()
-                index = children.index(child)
-        return self.board[:, index]
+    def get_col(self, player):
+        indexes = [3, 2, 4, 1, 5, 0, 6]
+        best_score = float('-inf')
+        best_col = None
+
+        for col in indexes:
+            if self.board[0, col] == 0:
+                board_copy = self.board.copy()
+                row = self.get_index_of_last_disc(board_copy[:, col])
+                if row == -1:
+                    continue
+                board_copy[row, col] = player
+                child = node(board_copy)
+                score = child.heurestic_function()
+
+                if score > best_score:
+                    best_score = score
+                    best_col = col
+
+        if best_col is None:
+            return None
+        return self.board[:, best_col]
 
     def get_next_child ( self , col ) :
         index = self.get_index_of_last_disc(col)
