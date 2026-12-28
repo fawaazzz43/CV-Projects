@@ -35,46 +35,32 @@ public class User {
     
     
     public void load() {
-    
         try (FileReader reader = new FileReader(filename)) {
-    
             Gson gson = new Gson();
-    
-            JsonObject data = gson.fromJson(
-                reader,
-                JsonObject.class
-            );
-    
-            Type studentType =
-                new TypeToken<ArrayList<Student>>() {}.getType();
-    
-            Type instructorType =
-                new TypeToken<ArrayList<Instructor>>() {}.getType();
-    
-            Type adminType =
-                new TypeToken<ArrayList<admin>>() {}.getType();
-    
-            students = data.has("students")
-                    && data.get("students").isJsonArray()
+            Type studentType = new TypeToken<ArrayList<Student>>() {}.getType();
+            Type instructorType = new TypeToken<ArrayList<Instructor>>() {}.getType();
+            Type adminType = new TypeToken<ArrayList<admin>>() {}.getType();
+
+            com.google.gson.JsonObject data = gson.fromJson(reader, com.google.gson.JsonObject.class);
+
+            students = data != null && data.has("students") && data.get("students").isJsonArray()
                     ? gson.fromJson(data.get("students"), studentType)
                     : new ArrayList<>();
-    
-            instructors = data.has("instructors")
-                    && data.get("instructors").isJsonArray()
+
+            instructors = data != null && data.has("instructors") && data.get("instructors").isJsonArray()
                     ? gson.fromJson(data.get("instructors"), instructorType)
                     : new ArrayList<>();
-    
-            admins = data.has("admins")
-                    && data.get("admins").isJsonArray()
+
+            admins = data != null && data.has("admins") && data.get("admins").isJsonArray()
                     ? gson.fromJson(data.get("admins"), adminType)
                     : new ArrayList<>();
-    
+
+            if (students == null) students = new ArrayList<>();
+            if (instructors == null) instructors = new ArrayList<>();
+            if (admins == null) admins = new ArrayList<>();
+
         } catch (Exception e) {
-    
-            System.out.println(
-                "Error loading users: " + e.getMessage()
-            );
-    
+            System.out.println("Error Loading File OR file doesn't exist: " + e.getMessage());
             students = new ArrayList<>();
             instructors = new ArrayList<>();
             admins = new ArrayList<>();
