@@ -28,7 +28,7 @@ across 25 classes.
 
 ---
 
-## [Connect 4 AI](./connect4-ai)
+## [Connect 4 AI](./connect4-AI)
 
 A playable Connect 4 with an opponent built from scratch: the board packed into two integers as a
 bitboard, win and threat detection by bit masks, and three selectable search strategies — minimax,
