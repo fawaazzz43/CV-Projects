@@ -1,60 +1,44 @@
-# Connect 4: AI Opponent (Minimax, Alpha-Beta, Expectiminimax)
+# Ahmd Fawzy: Projects
 
-A playable Connect 4 game in Python where the opponent is an AI written from scratch: three search
-algorithms, a hand-built evaluation function, and a bitboard representation of the board.
+Computer and Communication Engineering student at Alexandria University (graduating 2028), working
+towards machine learning and AI. Three projects, each built end to end: the algorithms implemented
+from first principles, then measured against the libraries that do the same job.
 
-Lab 2 of the Artificial Intelligence course, Faculty of Engineering, Alexandria University.
+---
 
-## Why this is not a toy implementation
+## [ML Classifiers and Ensembles from Scratch](./ML-Classifiers-From-Scratch)
 
-Most Connect 4 implementations scan the board with nested loops on every move. This one packs the
-whole 7×6 board into two Python integers, one bit per cell, one integer per player, so the two
-operations that dominate the search cost become bit arithmetic:
+Decision trees with information gain, Naive Bayes, a feedforward network on MNIST trained with a
+hand-written PyTorch loop, and Random Forest + AdaBoost built on top of my own tree. The experiments
+cover OOB versus validation accuracy, inter-tree correlation, noise robustness, and feature importance
+by three different methods.
 
-- **Win detection**: four connected cells is a shift-and-mask chain,
-  `x & (x<<1) & (x<<2) & (x<<3)`, masked per direction (rows, columns, both diagonals).
-- **Threat counting**: the evaluation counts open 3-in-a-rows and *double threats*: positions
-  where one player threatens two wins at once, using precomputed masks. In Connect 4 this is what
-  actually separates a strong player from a weak one.
+`Python` · `NumPy` · `PyTorch` · `scikit-learn`
 
-## What is implemented
+---
 
-| Part | Where |
-|---|---|
-| Bitboard packing, win and threat masks | `heurestic_function.py` |
-| Evaluation: connected-4, connected-3, double threats, centre control | `heurestic_function.py`, `try1.py` |
-| Minimax, alpha-beta pruning, expectiminimax | `Algorithms.py` |
-| Search node and tree bookkeeping | `node.py`, `tree.py` |
-| Tkinter interface | `GUI.py` |
+## [Online Learning and Certification Platform](./Online-Learning-Platform)
 
-Three selectable AI modes:
+A Java desktop platform where students enrol in courses, take auto-scored quizzes and receive a PDF
+certificate; instructors create courses and lessons; admins manage accounts. Three role-based
+dashboards, SHA-256 password hashing, JFreeChart reporting and JSON persistence, about 6,200 lines
+across 25 classes.
 
-1. **Minimax**: full search to depth *K*, no pruning.
-2. **Alpha-beta**: same decision, far fewer nodes expanded; the cut-off lives in `minimizeAB` /
-   `maximizeAB`.
-3. **Expectiminimax**: treats the opponent's replies as probabilistic rather than adversarial.
+`Java` · `Swing` · `Gson` · `JFreeChart` · `iText`
 
-Positions are memoised by their packed integer, so a board reached through two different move orders
-is evaluated once.
+---
 
-## How to run
+## [Connect 4 AI](./connect4-AI)
 
-```bash
-pip install -r requirements.txt
-python GUI.py
-```
+A playable Connect 4 with an opponent built from scratch: the board packed into two integers as a
+bitboard, win and threat detection by bit masks, and three selectable search strategies, minimax,
+alpha-beta pruning and expectiminimax, with memoisation and a visible node-expansion count.
 
-Python 3.9+ with `tkinter` (included in the standard Windows installer). Pick the search depth and
-the AI mode in the side panel, then play.
+`Python` · `NumPy` · `Tkinter`
 
-`GUI.py` is the interface, with the search depth and AI mode in the side panel and an optional
-search-tree view.
+---
 
-Every move prints its timing and the number of nodes the engine expanded to the console. That makes
-the effect of pruning visible in one experiment: set depth 5 and compare minimax against alpha-beta.
+## Contact
 
-## What I would do next
-
-- Split the engine from the GUI so it can be benchmarked headless.
-- Add unit tests for the bitboard win detection against a naive loop implementation.
-- Put a nodes-expanded / time table per depth in this README, since the numbers are the point.
+- Email: fawaazzz43@gmail.com
+- LinkedIn: https://www.linkedin.com/in/ahmd-fwzy-79b794332/
