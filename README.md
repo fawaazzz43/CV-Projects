@@ -41,4 +41,4 @@ alpha-beta pruning and expectiminimax — with memoisation and a visible node-ex
 ## Contact
 
 - Email: fawaazzz43@gmail.com
-- LinkedIn: *add your profile link here*
+- LinkedIn: https://www.linkedin.com/in/ahmd-fwzy-79b794332/
