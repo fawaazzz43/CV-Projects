@@ -35,23 +35,51 @@ public class User {
     
     
     public void load() {
-    try (FileReader reader = new FileReader(filename)) {
-        Gson gson = new Gson();
-        Type type = new TypeToken<Map<String, List<Object>>>() {}.getType();
-        Map<String, Object> data = gson.fromJson(reader, type);
-
-
-        students = gson.fromJson(gson.toJson(data.get("students")), new TypeToken<ArrayList<Student>>(){}.getType());
-        admins = gson.fromJson(gson.toJson(data.get("admins")), new TypeToken<ArrayList<admin>>(){}.getType());
-        instructors = gson.fromJson(gson.toJson(data.get("instructors")), new TypeToken<ArrayList<Instructor>>(){}.getType());
-
-
-    } catch (Exception e) {
-        System.out.println("Error Loading File OR file doesn't exist: " + e.getMessage());
-        students = new ArrayList<>();
-        instructors = new ArrayList<>();
+    
+        try (FileReader reader = new FileReader(filename)) {
+    
+            Gson gson = new Gson();
+    
+            JsonObject data = gson.fromJson(
+                reader,
+                JsonObject.class
+            );
+    
+            Type studentType =
+                new TypeToken<ArrayList<Student>>() {}.getType();
+    
+            Type instructorType =
+                new TypeToken<ArrayList<Instructor>>() {}.getType();
+    
+            Type adminType =
+                new TypeToken<ArrayList<admin>>() {}.getType();
+    
+            students = data.has("students")
+                    && data.get("students").isJsonArray()
+                    ? gson.fromJson(data.get("students"), studentType)
+                    : new ArrayList<>();
+    
+            instructors = data.has("instructors")
+                    && data.get("instructors").isJsonArray()
+                    ? gson.fromJson(data.get("instructors"), instructorType)
+                    : new ArrayList<>();
+    
+            admins = data.has("admins")
+                    && data.get("admins").isJsonArray()
+                    ? gson.fromJson(data.get("admins"), adminType)
+                    : new ArrayList<>();
+    
+        } catch (Exception e) {
+    
+            System.out.println(
+                "Error loading users: " + e.getMessage()
+            );
+    
+            students = new ArrayList<>();
+            instructors = new ArrayList<>();
+            admins = new ArrayList<>();
+        }
     }
-}
 
 
    public void save() {
