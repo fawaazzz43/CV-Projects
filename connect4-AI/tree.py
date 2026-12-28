@@ -53,6 +53,8 @@ class TreeVisualizer(tk.Toplevel):
 
     def update_tree(self, tree_dict):
         self.tree_data = tree_dict
+        for widget in self.scroll_frame.winfo_children():
+            widget.destroy()
 
         header_frame = tk.Frame(self.scroll_frame, bg="#2c2c2c", pady=10)
         header_frame.pack(fill="x", pady=(20, 0))

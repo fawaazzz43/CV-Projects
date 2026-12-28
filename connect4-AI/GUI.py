@@ -51,7 +51,7 @@ class Window1(tk.Tk):
                  font=label_font).pack()
 
         self.k = tk.IntVar(value=3)
-        tk.Spinbox(self, from_=1, to=10,
+        tk.Spinbox(self, from_=1, to=5,
                    textvariable=self.k,
                    font=option_font,
                    width=10).pack(pady=10)
@@ -114,7 +114,8 @@ class Window2(tk.Tk):
 
         options = [
             ("Minimax", "minimax"),
-            ("Alpha Beta", "alpha_beta")
+            ("Alpha Beta", "alpha_beta"),
+            ("Expectiminimax", "expectiminimax")
         ]
 
         for t, v in options:
@@ -273,9 +274,12 @@ class Window3(tk.Tk):
                 print(f'Number of nodes expanded: {num_of_node_expanded}')
                 
 
+            elif algo == "expectiminimax":
+                start = time.time()
+                best_node, tree, num_of_node_expanded = expectiminimax_decision(current_node, min(depth, 4))
             else:
                 start=time.time()
-                best_node, tree, num_of_node_expanded = expectiminimax_decision(current_node, depth, current_node.get_col(1))
+                best_node,tree, num_of_node_expanded = decision(current_node, depth, 0)
                 end=time.time()
                 print(f'time = {(end-start)*1000} ms')
                 print(f'Number of nodes expanded: {num_of_node_expanded}')
