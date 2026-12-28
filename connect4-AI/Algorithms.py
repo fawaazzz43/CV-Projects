@@ -145,15 +145,18 @@ def minimize(node, depth, tree,hight):
 
 
 def minmax_algorithm(board, depth):
-    global num_of_node_expanded
+
+    global num_of_node_expanded, visited
     num_of_node_expanded = 0
-    visited=dict()
-    tree = dict()
-    for i in range(depth+1):
+    visited = {}
+    tree = {}
+
+    for i in range(depth + 1):
         tree[i] = []
-    best_move, score = maximize(board, depth,tree,0)
-    
-    return best_move,tree, num_of_node_expanded
+
+    best_move, score = maximize(board,depth,tree,0)
+
+    return best_move, tree, num_of_node_expanded
 
 def expectiminimax ( node , depth , type , col ,tree,hight) :
 
